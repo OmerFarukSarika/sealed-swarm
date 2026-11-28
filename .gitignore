@@ -12,3 +12,4 @@ apps/runner/state/
 .DS_Store
 *.tsbuildinfo
 .vercel
+.taste-skill/

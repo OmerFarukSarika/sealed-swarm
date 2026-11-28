@@ -9,6 +9,9 @@ skip-lint = false
 [programs.localnet]
 sealed_swarm = "5niLvxKGpe1UiWEeUyRBYCM4TgjJaSU4CBFUmt1ihvap"
 
+[programs.devnet]
+sealed_swarm = "5niLvxKGpe1UiWEeUyRBYCM4TgjJaSU4CBFUmt1ihvap"
+
 [provider]
 cluster = "localnet"
 wallet = "~/.config/solana/id.json"
