@@ -350,3 +350,160 @@ fn resolve_before_deadline_rejected() {
     let err = resolve(&mut env, question, &payer, true).unwrap_err();
     assert!(err.contains(&custom(ErrorCode::TooEarly)), "{err}");
 }
+
+// ---------- Pyth resolution ----------
+
+const PYTH_RECEIVER: &str = "rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ";
+const SOL_FEED: [u8; 32] = [0xef; 32];
+
+fn price_update_data(feed_id: [u8; 32], price: i64, expo: i32, publish_time: i64, full: bool) -> Vec<u8> {
+    let disc = &solana_sha256_hasher::hash(b"account:PriceUpdateV2").to_bytes()[..8];
+    let mut d = Vec::new();
+    d.extend_from_slice(disc);
+    d.extend_from_slice(&[7u8; 32]); // write_authority
+    if full {
+        d.push(1); // VerificationLevel::Full
+    } else {
+        d.push(0); // VerificationLevel::Partial
+        d.push(3); // num_signatures
+    }
+    d.extend_from_slice(&feed_id);
+    d.extend_from_slice(&price.to_le_bytes());
+    d.extend_from_slice(&1_000u64.to_le_bytes()); // conf
+    d.extend_from_slice(&expo.to_le_bytes());
+    d.extend_from_slice(&publish_time.to_le_bytes());
+    d.extend_from_slice(&(publish_time - 1).to_le_bytes()); // prev_publish_time
+    d.extend_from_slice(&price.to_le_bytes()); // ema_price
+    d.extend_from_slice(&1_000u64.to_le_bytes()); // ema_conf
+    d.extend_from_slice(&42u64.to_le_bytes()); // posted_slot
+    d
+}
+
+fn set_price_account(env: &mut Env, data: Vec<u8>, owner: Pubkey) -> Pubkey {
+    let address = Pubkey::new_unique();
+    env.svm
+        .set_account(
+            address,
+            solana_account::Account { lamports: 10_000_000, data, owner, executable: false, rent_epoch: 0 },
+        )
+        .unwrap();
+    address
+}
+
+fn create_pyth_question(env: &mut Env, id: u64, threshold: i64) -> Pubkey {
+    let payer = env.payer.insecure_clone();
+    let question = question_pda(&payer.pubkey(), id);
+    let ix = Instruction::new_with_bytes(
+        sealed_swarm::id(),
+        &sealed_swarm::instruction::CreateQuestion {
+            id,
+            question_hash: [1; 32],
+            uri: "https://example.com/sol".to_string(),
+            deadline: DEADLINE,
+            resolution: Resolution::PythAbove { feed_id: SOL_FEED, threshold, expo: -8 },
+        }
+        .data(),
+        sealed_swarm::accounts::CreateQuestion { creator: payer.pubkey(), question, system_program: system_program::ID }
+            .to_account_metas(None),
+    );
+    env.send(ix, &[&payer]).unwrap();
+    question
+}
+
+fn resolve_pyth(env: &mut Env, question: Pubkey, price_update: Pubkey) -> Result<(), String> {
+    let payer = env.payer.insecure_clone();
+    let ix = Instruction::new_with_bytes(
+        sealed_swarm::id(),
+        &sealed_swarm::instruction::ResolveWithPyth {}.data(),
+        sealed_swarm::accounts::ResolveWithPyth { question, price_update }.to_account_metas(None),
+    );
+    env.send(ix, &[&payer])
+}
+
+fn receiver() -> Pubkey {
+    PYTH_RECEIVER.parse().unwrap()
+}
+
+#[test]
+fn pyth_resolves_yes_when_price_at_or_above_threshold() {
+    let mut env = Env::new();
+    let q = create_pyth_question(&mut env, 50, 200_00000000);
+    env.warp(DEADLINE + 30);
+    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 201_50000000, -8, DEADLINE + 5, true), receiver());
+    resolve_pyth(&mut env, q, acc).unwrap();
+    let question: Question = env.fetch(&q);
+    assert_eq!(question.outcome, Some(true));
+}
+
+#[test]
+fn pyth_resolves_no_below_threshold_and_rescales_expo() {
+    let mut env = Env::new();
+    let q = create_pyth_question(&mut env, 51, 200_00000000);
+    env.warp(DEADLINE + 30);
+    // price published with expo -6: 199.99 USD
+    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 199_990000, -6, DEADLINE + 5, true), receiver());
+    resolve_pyth(&mut env, q, acc).unwrap();
+    let question: Question = env.fetch(&q);
+    assert_eq!(question.outcome, Some(false));
+}
+
+#[test]
+fn pyth_rejects_price_published_before_deadline() {
+    let mut env = Env::new();
+    let q = create_pyth_question(&mut env, 52, 1);
+    env.warp(DEADLINE + 30);
+    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 5, -8, DEADLINE - 1, true), receiver());
+    let err = resolve_pyth(&mut env, q, acc).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::StalePrice)), "{err}");
+}
+
+#[test]
+fn pyth_rejects_price_published_too_late() {
+    let mut env = Env::new();
+    let q = create_pyth_question(&mut env, 53, 1);
+    env.warp(DEADLINE + 7200);
+    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 5, -8, DEADLINE + 3601, true), receiver());
+    let err = resolve_pyth(&mut env, q, acc).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::StalePrice)), "{err}");
+}
+
+#[test]
+fn pyth_rejects_wrong_feed() {
+    let mut env = Env::new();
+    let q = create_pyth_question(&mut env, 54, 1);
+    env.warp(DEADLINE + 30);
+    let acc = set_price_account(&mut env, price_update_data([1; 32], 5, -8, DEADLINE + 5, true), receiver());
+    let err = resolve_pyth(&mut env, q, acc).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::FeedMismatch)), "{err}");
+}
+
+#[test]
+fn pyth_rejects_account_not_owned_by_receiver() {
+    let mut env = Env::new();
+    let q = create_pyth_question(&mut env, 55, 1);
+    env.warp(DEADLINE + 30);
+    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 5, -8, DEADLINE + 5, true), Pubkey::new_unique());
+    let err = resolve_pyth(&mut env, q, acc).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::InvalidPriceAccount)), "{err}");
+}
+
+#[test]
+fn pyth_rejects_partially_verified_update() {
+    let mut env = Env::new();
+    let q = create_pyth_question(&mut env, 56, 1);
+    env.warp(DEADLINE + 30);
+    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 5, -8, DEADLINE + 5, false), receiver());
+    let err = resolve_pyth(&mut env, q, acc).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::InvalidPriceAccount)), "{err}");
+}
+
+#[test]
+fn pyth_cannot_resolve_resolver_question() {
+    let mut env = Env::new();
+    let resolver = env.payer.pubkey();
+    let q = create_question(&mut env, 57, resolver);
+    env.warp(DEADLINE + 30);
+    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 5, -8, DEADLINE + 5, true), receiver());
+    let err = resolve_pyth(&mut env, q, acc).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::WrongResolutionKind)), "{err}");
+}

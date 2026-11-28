@@ -34,6 +34,8 @@ pub enum ErrorCode {
     FeedMismatch,
     #[msg("Price was not published inside the resolution window")]
     StalePrice,
+    #[msg("Price account is not a fully verified Pyth PriceUpdateV2")]
+    InvalidPriceAccount,
     #[msg("URI is too long")]
     UriTooLong,
 }

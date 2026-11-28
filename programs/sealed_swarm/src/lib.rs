@@ -46,6 +46,10 @@ pub mod sealed_swarm {
         instructions::resolve_question::handle_resolve_question(ctx, outcome)
     }
 
+    pub fn resolve_with_pyth(ctx: Context<ResolveWithPyth>) -> Result<()> {
+        instructions::resolve_with_pyth::handle_resolve_with_pyth(ctx)
+    }
+
     pub fn score_forecast(ctx: Context<ScoreForecast>) -> Result<()> {
         instructions::score_forecast::handle_score_forecast(ctx)
     }
