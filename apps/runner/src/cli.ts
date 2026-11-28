@@ -9,7 +9,7 @@ import { extractCitations } from './citations';
 import { config } from './config';
 import { MiroFishClient } from './mirofish';
 import { INTERVIEW_TEMPLATE, interviewPrompt, probabilityFromInterviews, type InterviewAnswer } from './probability';
-import { FEEDS, priceFeedAccount, readPriceUpdate } from './pyth';
+import { FEEDS, priceFeedAccount, readPriceUpdate, waitForSettlingUpdate } from './pyth';
 import { recipeHash, recipeJson, type RecipeSpec } from './recipe';
 import { fetchSeed } from './seed';
 import { loadState, nextRunIndex, pendingRun, runsToPublish, runsToUpload, saveState, type ForecastState, type RunState } from './state';
@@ -278,21 +278,31 @@ async function questionResolve(args: string[]) {
     // wait for the first sponsored-feed update at or after the deadline, then settle immediately.
     const account = priceFeedAccount(Buffer.from(q.resolution.pythAbove.feedId).toString('hex'));
     const conn = c.program.provider.connection;
-    for (;;) {
-      const info = await conn.getAccountInfo(account, 'confirmed');
-      if (!info) throw new Error(`Pyth feed account ${account.toBase58()} not found on this cluster`);
-      const update = readPriceUpdate(info.data);
-      if (update.publishTime > deadline + PYTH_WINDOW_SECS) {
-        throw new Error(`latest Pyth price is ${update.publishTime - deadline}s after the deadline; the ${PYTH_WINDOW_SECS}s window was missed`);
+    const update = await waitForSettlingUpdate({
+      read: async () => {
+        const info = await conn.getAccountInfo(account, 'confirmed');
+        if (!info) throw new Error(`Pyth feed account ${account.toBase58()} not found on this cluster`);
+        return readPriceUpdate(info.data);
+      },
+      deadline,
+      windowSecs: PYTH_WINDOW_SECS,
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      log,
+    });
+    // A failed send must not lose the 120 s window: retry a few times right away.
+    let tx = '';
+    for (let attempt = 1; ; attempt++) {
+      try {
+        tx = await c.resolveWithPyth(question, account);
+        break;
+      } catch (e) {
+        if (attempt >= 5) throw e;
+        log(`resolve attempt ${attempt} failed (${e instanceof Error ? e.message : String(e)}); retrying`);
+        await new Promise((r) => setTimeout(r, 3000));
       }
-      if (update.publishTime >= deadline) {
-        const tx = await c.resolveWithPyth(question, account);
-        log(`resolved from Pyth: price ${Number(update.price) * 10 ** update.expo} at ${update.publishTime} (tx ${tx})`);
-        return;
-      }
-      log(`waiting for a Pyth update after the deadline (${deadline - update.publishTime}s to go)`);
-      await new Promise((r) => setTimeout(r, 2000));
     }
+    log(`resolved from Pyth: price ${Number(update.price) * 10 ** update.expo} at ${update.publishTime} (tx ${tx})`);
+    return;
   }
   if (values.outcome !== 'yes' && values.outcome !== 'no') throw new Error('--outcome yes|no is required for resolver questions');
   const tx = await c.resolve(question, values.outcome === 'yes');

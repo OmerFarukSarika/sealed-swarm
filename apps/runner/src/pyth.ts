@@ -34,3 +34,38 @@ export function readPriceUpdate(data: Buffer): PriceUpdate {
     publishTime: Number(m.readBigInt64LE(52)),
   };
 }
+
+export interface WaitOptions {
+  read: () => Promise<PriceUpdate>;
+  deadline: number;
+  windowSecs: number;
+  sleep: (ms: number) => Promise<void>;
+  log: (message: string) => void;
+}
+
+/**
+ * Waits for the first sponsored-feed update published at or after the deadline. Runs unattended for
+ * hours, so RPC errors are logged and retried instead of ending the wait; polls slowly while the
+ * deadline is far away and every two seconds in its last five minutes.
+ */
+export async function waitForSettlingUpdate({ read, deadline, windowSecs, sleep, log }: WaitOptions): Promise<PriceUpdate> {
+  for (;;) {
+    let update: PriceUpdate | null = null;
+    try {
+      update = await read();
+    } catch (e) {
+      log(`could not read the Pyth feed (${e instanceof Error ? e.message : String(e)}); retrying`);
+    }
+    if (update) {
+      if (update.publishTime > deadline + windowSecs) {
+        throw new Error(`latest Pyth price is ${update.publishTime - deadline}s after the deadline; the ${windowSecs}s window was missed`);
+      }
+      if (update.publishTime >= deadline) return update;
+      const toGo = deadline - update.publishTime;
+      log(`waiting for a Pyth update after the deadline (${toGo}s to go)`);
+      await sleep(toGo > 300 ? 60_000 : 2_000);
+    } else {
+      await sleep(2_000);
+    }
+  }
+}
