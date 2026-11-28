@@ -1,0 +1,16 @@
+{
+  "success": true,
+  "data": {
+    "interviews_count": 4,
+    "result": {
+      "interviews_count": 4,
+      "results": {
+        "reddit_0": { "agent_id": 0, "response": "YES. Funding rates and retail chatter point up.", "platform": "reddit" },
+        "reddit_1": { "agent_id": 1, "response": "NO - the macro data looks weak this week.", "platform": "reddit" },
+        "reddit_2": { "agent_id": 2, "response": "Yes, momentum traders are piling in.", "platform": "reddit" },
+        "reddit_3": { "agent_id": 3, "response": "I can't predict prices.", "platform": "reddit" }
+      }
+    },
+    "timestamp": "2026-11-28T20:00:00"
+  }
+}
