@@ -1,0 +1,14 @@
+node_modules/
+target/
+.anchor/
+test-ledger/
+.next/
+dist/
+.env
+.env.*
+!.env.example
+apps/runner/state/
+.superpowers/
+.DS_Store
+*.tsbuildinfo
+.vercel
