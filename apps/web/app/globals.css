@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Lab-notebook look: ink on graph paper, wax-seal accent for anything committed on-chain. */
+:root {
+  --paper: #f4f2ec;
+  --panel: #fbfaf6;
+  --ink: #1c1d21;
+  --muted: #6a6b70;
+  --line: #dcd8cc;
+  --seal: #b3361f;
+  --seal-soft: #f3ded8;
+  --ok: #2f6f4e;
+  --ok-soft: #dcebe2;
+  --warn: #9a6a00;
+  --warn-soft: #f4e8c8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121316;
+    --panel: #1a1b1f;
+    --ink: #ecebe6;
+    --muted: #9c9ca3;
+    --line: #2d2e34;
+    --seal: #e2654b;
+    --seal-soft: #3a1f1a;
+    --ok: #6cc596;
+    --ok-soft: #173126;
+    --warn: #e2b54f;
+    --warn-soft: #332a14;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-seal: var(--seal);
+  --color-seal-soft: var(--seal-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+  --font-display: var(--font-fraunces);
+}
+
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
+  background-attachment: fixed;
+  color: var(--ink);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
