@@ -1,0 +1,916 @@
+{
+  "address": "5niLvxKGpe1UiWEeUyRBYCM4TgjJaSU4CBFUmt1ihvap",
+  "metadata": {
+    "name": "sealed_swarm",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Created with Anchor"
+  },
+  "instructions": [
+    {
+      "name": "commit_run",
+      "discriminator": [
+        56,
+        156,
+        109,
+        85,
+        156,
+        162,
+        63,
+        150
+      ],
+      "accounts": [
+        {
+          "name": "forecaster",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "forecast"
+          ]
+        },
+        {
+          "name": "question",
+          "relations": [
+            "forecast"
+          ]
+        },
+        {
+          "name": "forecast",
+          "writable": true
+        },
+        {
+          "name": "run",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        },
+        {
+          "name": "log_root",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "commitment",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "create_question",
+      "discriminator": [
+        222,
+        74,
+        49,
+        30,
+        160,
+        220,
+        179,
+        27
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "question",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  113,
+                  117,
+                  101,
+                  115,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "arg",
+                "path": "id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "id",
+          "type": "u64"
+        },
+        {
+          "name": "question_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "uri",
+          "type": "string"
+        },
+        {
+          "name": "deadline",
+          "type": "i64"
+        },
+        {
+          "name": "resolution",
+          "type": {
+            "defined": {
+              "name": "Resolution"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "preregister",
+      "discriminator": [
+        251,
+        75,
+        194,
+        33,
+        96,
+        203,
+        233,
+        149
+      ],
+      "accounts": [
+        {
+          "name": "forecaster",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "question"
+        },
+        {
+          "name": "recipe",
+          "writable": true
+        },
+        {
+          "name": "forecast",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  111,
+                  114,
+                  101,
+                  99,
+                  97,
+                  115,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "question"
+              },
+              {
+                "kind": "account",
+                "path": "forecaster"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "seed_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "n_runs",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "register_recipe",
+      "discriminator": [
+        133,
+        15,
+        44,
+        126,
+        78,
+        133,
+        153,
+        208
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "recipe",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  105,
+                  112,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "recipe_hash"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "recipe_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "resolve_question",
+      "discriminator": [
+        52,
+        32,
+        224,
+        179,
+        180,
+        8,
+        0,
+        246
+      ],
+      "accounts": [
+        {
+          "name": "resolver",
+          "signer": true
+        },
+        {
+          "name": "question",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "outcome",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "resolve_with_pyth",
+      "discriminator": [
+        19,
+        196,
+        14,
+        12,
+        198,
+        43,
+        90,
+        118
+      ],
+      "accounts": [
+        {
+          "name": "question",
+          "writable": true
+        },
+        {
+          "name": "price_update"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "reveal_run",
+      "discriminator": [
+        190,
+        185,
+        109,
+        42,
+        81,
+        74,
+        245,
+        143
+      ],
+      "accounts": [
+        {
+          "name": "forecaster",
+          "signer": true,
+          "relations": [
+            "forecast"
+          ]
+        },
+        {
+          "name": "question",
+          "relations": [
+            "forecast"
+          ]
+        },
+        {
+          "name": "forecast",
+          "writable": true
+        },
+        {
+          "name": "run",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        },
+        {
+          "name": "prob_bps",
+          "type": "u16"
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "score_forecast",
+      "discriminator": [
+        119,
+        184,
+        129,
+        203,
+        92,
+        142,
+        99,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "question",
+          "relations": [
+            "forecast"
+          ]
+        },
+        {
+          "name": "forecast",
+          "writable": true
+        },
+        {
+          "name": "recipe",
+          "writable": true,
+          "relations": [
+            "forecast"
+          ]
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Forecast",
+      "discriminator": [
+        249,
+        253,
+        125,
+        195,
+        175,
+        165,
+        123,
+        36
+      ]
+    },
+    {
+      "name": "Question",
+      "discriminator": [
+        111,
+        22,
+        150,
+        220,
+        181,
+        122,
+        118,
+        127
+      ]
+    },
+    {
+      "name": "Recipe",
+      "discriminator": [
+        10,
+        162,
+        156,
+        100,
+        56,
+        193,
+        205,
+        77
+      ]
+    },
+    {
+      "name": "Run",
+      "discriminator": [
+        199,
+        54,
+        155,
+        86,
+        235,
+        115,
+        246,
+        189
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "ForecastScored",
+      "discriminator": [
+        175,
+        3,
+        153,
+        75,
+        236,
+        220,
+        102,
+        163
+      ]
+    },
+    {
+      "name": "RunCommitted",
+      "discriminator": [
+        130,
+        38,
+        253,
+        233,
+        22,
+        17,
+        75,
+        151
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "DeadlineInPast",
+      "msg": "Deadline must be in the future"
+    },
+    {
+      "code": 6001,
+      "name": "DeadlinePassed",
+      "msg": "The question deadline has passed"
+    },
+    {
+      "code": 6002,
+      "name": "InvalidRunCount",
+      "msg": "n_runs must be between 1 and 16"
+    },
+    {
+      "code": 6003,
+      "name": "RunOutOfOrder",
+      "msg": "Runs must be committed in order"
+    },
+    {
+      "code": 6004,
+      "name": "RunIndexOutOfRange",
+      "msg": "Run index is out of range"
+    },
+    {
+      "code": 6005,
+      "name": "TooEarly",
+      "msg": "Too early: the deadline has not passed yet"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidProbability",
+      "msg": "Probability must be between 0 and 10000 basis points"
+    },
+    {
+      "code": 6007,
+      "name": "CommitmentMismatch",
+      "msg": "Revealed value does not match the commitment"
+    },
+    {
+      "code": 6008,
+      "name": "AlreadyRevealed",
+      "msg": "Run already revealed"
+    },
+    {
+      "code": 6009,
+      "name": "Unauthorized",
+      "msg": "Signer is not allowed to do this"
+    },
+    {
+      "code": 6010,
+      "name": "AlreadyResolved",
+      "msg": "Question already resolved"
+    },
+    {
+      "code": 6011,
+      "name": "NotResolved",
+      "msg": "Question is not resolved yet"
+    },
+    {
+      "code": 6012,
+      "name": "AlreadyScored",
+      "msg": "Forecast already scored"
+    },
+    {
+      "code": 6013,
+      "name": "WrongResolutionKind",
+      "msg": "Question uses a different resolution kind"
+    },
+    {
+      "code": 6014,
+      "name": "FeedMismatch",
+      "msg": "Price feed does not match the question"
+    },
+    {
+      "code": 6015,
+      "name": "StalePrice",
+      "msg": "Price was not published inside the resolution window"
+    },
+    {
+      "code": 6016,
+      "name": "InvalidPriceAccount",
+      "msg": "Price account is not a fully verified Pyth PriceUpdateV2"
+    },
+    {
+      "code": 6017,
+      "name": "UriTooLong",
+      "msg": "URI is too long"
+    }
+  ],
+  "types": [
+    {
+      "name": "Forecast",
+      "docs": [
+        "A pre-registered experiment: N sealed runs of one recipe on one seed."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "question",
+            "type": "pubkey"
+          },
+          {
+            "name": "forecaster",
+            "type": "pubkey"
+          },
+          {
+            "name": "recipe",
+            "type": "pubkey"
+          },
+          {
+            "name": "seed_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "n_runs",
+            "type": "u8"
+          },
+          {
+            "name": "committed",
+            "type": "u8"
+          },
+          {
+            "name": "revealed",
+            "type": "u8"
+          },
+          {
+            "name": "prob_sum_bps",
+            "type": "u32"
+          },
+          {
+            "name": "min_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_bps",
+            "type": "u16"
+          },
+          {
+            "name": "scored",
+            "type": "bool"
+          },
+          {
+            "name": "brier_bps",
+            "type": "u16"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ForecastScored",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "forecast",
+            "type": "pubkey"
+          },
+          {
+            "name": "brier_bps",
+            "type": "u16"
+          },
+          {
+            "name": "complete",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Question",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "question_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "uri",
+            "type": "string"
+          },
+          {
+            "name": "deadline",
+            "type": "i64"
+          },
+          {
+            "name": "resolution",
+            "type": {
+              "defined": {
+                "name": "Resolution"
+              }
+            }
+          },
+          {
+            "name": "outcome",
+            "type": {
+              "option": "bool"
+            }
+          },
+          {
+            "name": "resolved_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Recipe",
+      "docs": [
+        "A simulation recipe (engine, model, settings). Accumulates a public track record."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "recipe_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "forecasts",
+            "type": "u32"
+          },
+          {
+            "name": "scored",
+            "type": "u32"
+          },
+          {
+            "name": "incomplete",
+            "type": "u32"
+          },
+          {
+            "name": "brier_sum_bps",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Resolution",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Resolver",
+            "fields": [
+              {
+                "name": "resolver",
+                "type": "pubkey"
+              }
+            ]
+          },
+          {
+            "name": "PythAbove",
+            "fields": [
+              {
+                "name": "feed_id",
+                "type": {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                }
+              },
+              {
+                "name": "threshold",
+                "type": "i64"
+              },
+              {
+                "name": "expo",
+                "type": "i32"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Run",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "forecast",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "log_root",
+            "docs": [
+              "Merkle root of the run's simulation log (actions.jsonl)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "commitment",
+            "docs": [
+              "sha256(prob_bps u16 LE || salt)"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "committed_at",
+            "type": "i64"
+          },
+          {
+            "name": "revealed",
+            "type": "bool"
+          },
+          {
+            "name": "prob_bps",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RunCommitted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "forecast",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "log_root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
