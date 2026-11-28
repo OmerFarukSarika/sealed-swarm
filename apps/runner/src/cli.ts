@@ -342,7 +342,8 @@ if (!handler) {
   console.log(`usage: npm run runner -- <${Object.keys(commands).join('|')}> [options]`);
   process.exit(cmd ? 1 : 0);
 }
-handler(rest).catch((e: unknown) => {
+// Exit explicitly: web3.js keeps its websocket open after confirmations, which would hang the process.
+handler(rest).then(() => process.exit(0)).catch((e: unknown) => {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });

@@ -46,7 +46,10 @@ export function probabilityFromInterviews(answers: InterviewAnswer[]): RunProbab
 }
 
 export const INTERVIEW_TEMPLATE =
-  'Answer with exactly one word, YES or NO, then one sentence of reasoning. Question: {question}';
+  // Agents modelled on institutions tend to refuse ("we don't predict prices") and default to NO; the bet framing asks for a real guess.
+  'Off the record, speaking as the person who runs this account: imagine you must bet $10 of your own money on this, ' +
+  'and refusing or citing policy is not allowed. Answer with exactly one word, YES or NO, then one sentence of reasoning. ' +
+  'Question: {question}';
 
 export function interviewPrompt(question: string): string {
   return INTERVIEW_TEMPLATE.replace('{question}', question);
