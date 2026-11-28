@@ -1,3 +1,4 @@
+import { SiteFooter } from "@/components/SiteFooter";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { explorer, getForecast, listRuns } from "@/lib/chain";
@@ -20,14 +21,15 @@ export default async function RunPage({ params }: { params: Promise<{ forecast: 
     fetchJson<RunManifest>(artifactPaths.run(f.address, i, "manifest.json")),
   ]);
   return (
-    <div className="space-y-8">
+    <>
+    <main className="page space-y-8" data-bar="green">
       <div className="space-y-2">
-        <Link href={`/f/${f.address}`} className="text-sm text-muted hover:text-ink">
+        <Link href={`/f/${f.address}`} className="back">
           ← forecast
         </Link>
-        <h1 className="font-display text-3xl font-bold">Run #{i}</h1>
+        <h1 className="title">Run #{i}</h1>
         <div className="flex flex-wrap gap-2">
-          <Pill tone="seal">sealed {when(run.committedAt)}</Pill>
+          <Pill tone="locked">sealed {when(run.committedAt)}</Pill>
           <Pill tone={run.revealed ? "ok" : "muted"}>{run.revealed ? `answer ${pct(run.probBps)}` : "answer sealed"}</Pill>
           {manifest?.yes !== undefined && (
             <Pill tone="muted">
@@ -95,6 +97,8 @@ export default async function RunPage({ params }: { params: Promise<{ forecast: 
           <p className="text-sm text-muted">Report not available.</p>
         )}
       </Panel>
-    </div>
+    </main>
+    <SiteFooter />
+    </>
   );
 }

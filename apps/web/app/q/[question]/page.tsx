@@ -1,10 +1,11 @@
+import { SiteFooter } from "@/components/SiteFooter";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { explorer, getQuestion, listForecasts } from "@/lib/chain";
 import { fetchText, type QuestionDoc } from "@/lib/artifacts";
 import { hashStatus } from "@/lib/integrity";
 import { Hash, Label, Panel, Pill, pct, when } from "@/components/ui";
-import { questionState } from "@/lib/questionState";
+import { deadlinePassed, questionState } from "@/lib/questionState";
 
 export const dynamic = "force-dynamic";
 
@@ -17,14 +18,15 @@ export default async function QuestionPage({ params }: { params: Promise<{ quest
   const integrity = hashStatus(raw, q.questionHash);
   const s = questionState(q);
   return (
-    <div className="space-y-8">
+    <>
+    <main className="page space-y-8" data-bar="green">
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
           <Pill tone={s.tone}>{s.label}</Pill>
-          {integrity === "match" && <Pill tone="ok">✓ text matches the hash sealed at creation</Pill>}
-          {integrity === "mismatch" && <Pill tone="seal">✗ text was changed after creation</Pill>}
+          {integrity === "match" && <Pill tone="ok">Text matches the hash sealed at creation</Pill>}
+          {integrity === "mismatch" && <Pill tone="bad">Text was changed after creation</Pill>}
         </div>
-        <h1 className="font-display text-3xl font-bold leading-tight">{doc?.text ?? "Question"}</h1>
+        <h1 className="title">{doc?.text ?? "Question"}</h1>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <Label>Deadline</Label>
@@ -53,8 +55,8 @@ export default async function QuestionPage({ params }: { params: Promise<{ quest
       </div>
 
       <section className="space-y-3">
-        <h2 className="font-display text-xl font-bold">Forecasts</h2>
-        {forecasts.length === 0 && <Panel className="border-dashed text-sm text-muted">No forecast pre-registered yet.</Panel>}
+        <h2 className="sub">Forecasts</h2>
+        {forecasts.length === 0 && <Panel className="text-sm text-muted">No forecast pre-registered yet.</Panel>}
         {forecasts.map((f) => (
           <Link key={f.address} href={`/f/${f.address}`} className="block">
             <Panel className="flex flex-wrap items-center justify-between gap-3 transition hover:border-ink/40">
@@ -67,17 +69,23 @@ export default async function QuestionPage({ params }: { params: Promise<{ quest
                 </div>
               </div>
               {f.scored ? (
-                <Pill tone={f.revealed < f.nRuns ? "seal" : "ok"}>
+                <Pill tone={f.revealed < f.nRuns ? "bad" : "ok"}>
                   Brier {(f.brierBps / 10000).toFixed(3)}
                   {f.revealed < f.nRuns ? " · runs hidden" : ""}
                 </Pill>
               ) : (
-                <Pill tone="muted">not scored</Pill>
+                <Pill tone={deadlinePassed(q) && f.revealed < f.committed ? "bad" : "muted"}>
+                  {deadlinePassed(q) && f.revealed < f.committed
+                    ? `${f.committed - f.revealed} answers still hidden`
+                    : "not scored yet"}
+                </Pill>
               )}
             </Panel>
           </Link>
         ))}
       </section>
-    </div>
+    </main>
+    <SiteFooter />
+    </>
   );
 }

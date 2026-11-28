@@ -1,3 +1,4 @@
+import { SiteFooter } from "@/components/SiteFooter";
 import { listRecipes } from "@/lib/chain";
 import { Hash, Panel } from "@/components/ui";
 
@@ -6,17 +7,18 @@ export const dynamic = "force-dynamic";
 export default async function RecipesPage() {
   const recipes = await listRecipes().catch(() => []);
   return (
-    <div className="space-y-6">
+    <>
+    <main className="page space-y-6" data-bar="green">
       <div className="space-y-2">
-        <h1 className="font-display text-3xl font-bold">Recipe track records</h1>
+        <h1 className="title">Recipe track records</h1>
         <p className="max-w-2xl text-muted">
           A recipe is one exact way of running MiroFish: image, model, rounds, interview prompt. Every scored forecast adds
           to its public Brier record. Hiding runs counts as the worst possible score.
         </p>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-line bg-panel">
+      <div className="overflow-x-auto bg-panel">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wider text-muted">
+          <thead className="text-left text-sm text-muted">
             <tr className="border-b border-line">
               <th className="px-4 py-2">Recipe</th>
               <th className="px-4 py-2">Forecasts</th>
@@ -40,7 +42,9 @@ export default async function RecipesPage() {
           </tbody>
         </table>
       </div>
-      {recipes.length === 0 && <Panel className="border-dashed text-sm text-muted">No recipes registered yet.</Panel>}
-    </div>
+      {recipes.length === 0 && <Panel className="text-sm text-muted">No recipes registered yet.</Panel>}
+    </main>
+    <SiteFooter />
+    </>
   );
 }

@@ -12,10 +12,10 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
 
 function Badge({ check }: { check: CitationCheck }) {
   if (check.status === "verified")
-    return <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium text-ok">✓ in sealed log, line {check.lineIndex + 1}</span>;
+    return <span className="shrink-0 bg-gold px-2.5 py-1 text-base font-medium text-green">Found in the locked record, line {check.lineIndex + 1}</span>;
   if (check.status === "tampered")
-    return <span className="rounded-full bg-seal-soft px-2 py-0.5 text-xs font-medium text-seal">✗ log does not match on-chain root</span>;
-  return <span className="rounded-full bg-seal-soft px-2 py-0.5 text-xs font-medium text-seal">✗ not in the simulation — fabricated</span>;
+    return <span className="shrink-0 bg-wax px-2.5 py-1 text-base font-medium text-gold-pale">The record does not match its lock on Solana</span>;
+  return <span className="shrink-0 bg-wax px-2.5 py-1 text-base font-medium text-gold-pale">Invented: no simulated person said this</span>;
 }
 
 /** Downloads the run log, rebuilds its Merkle root in the browser and checks it against the root read from Solana. */
@@ -58,27 +58,27 @@ export function QuoteChecker({
       : { status: "tampered" };
   };
 
-  if (load.state === "loading") return <p className="text-sm text-muted">Downloading the sealed log and rebuilding its Merkle root…</p>;
-  if (load.state === "error") return <p className="text-sm text-seal">{load.message}</p>;
+  if (load.state === "loading") return <p className="text-base text-muted">Downloading the sealed log and rebuilding its Merkle root…</p>;
+  if (load.state === "error") return <p className="text-base text-seal">{load.message}</p>;
 
   const rStatus = report !== null ? reportStatus(report, load.lines) : null;
   const trimmed = input.trim();
 
   return (
     <div className="space-y-5">
-      <ul className="space-y-1 text-sm">
+      <ul className="space-y-1 text-base">
         <li className={logOk ? "text-ok" : "text-seal"}>
           {logOk
-            ? `✓ The ${load.lines.length.toLocaleString("en-US")}-line log served here hashes to the root sealed on-chain.`
-            : "✗ The served log does not hash to the on-chain root. Nothing in it can be trusted."}
+            ? `The ${load.lines.length.toLocaleString("en-US")}-line record served here matches the fingerprint locked on Solana.`
+            : "The served record does not match the fingerprint locked on Solana. Nothing in it can be trusted."}
         </li>
-        {rStatus === "match" && <li className="text-ok">✓ The report below is the one sealed with this run.</li>}
-        {rStatus === "mismatch" && <li className="text-seal">✗ The report was changed after the run was sealed.</li>}
+        {rStatus === "match" && <li className="text-ok">The report below is the one locked with this run.</li>}
+        {rStatus === "mismatch" && <li className="text-seal">The report was changed after the run was locked.</li>}
         {rStatus === "unsealed" && <li className="text-warn">The report hash is not part of this log.</li>}
       </ul>
 
       <div className="space-y-2">
-        <label htmlFor="quote" className="text-sm font-medium">
+        <label htmlFor="quote" className="text-base font-medium">
           Check any quote
         </label>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -87,7 +87,7 @@ export function QuoteChecker({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Paste a sentence the report attributes to an agent"
-            className="flex-1 rounded-md border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-ink"
+            className="flex-1 border border-line bg-paper px-3 py-2 text-base outline-none focus:border-ink"
           />
           {trimmed.length >= MIN_QUOTE && <Badge check={check(trimmed)} />}
           {trimmed.length > 0 && trimmed.length < MIN_QUOTE && (
@@ -97,12 +97,12 @@ export function QuoteChecker({
       </div>
 
       <div className="space-y-2">
-        <div className="text-sm font-medium">Quotes found in the report ({citations.length})</div>
-        {citations.length === 0 && <p className="text-sm text-muted">The report quotes nothing directly.</p>}
+        <div className="text-base font-medium">Quotes found in the report ({citations.length})</div>
+        {citations.length === 0 && <p className="text-base text-muted">The report quotes nothing directly.</p>}
         <ul className="space-y-2">
           {citations.map((c, i) => (
-            <li key={i} className="flex flex-col gap-1 border-l-2 border-line pl-3 sm:flex-row sm:items-start sm:justify-between">
-              <q className="text-sm">{c.quote}</q>
+            <li key={i} className="flex flex-col gap-2 bg-paper p-3 sm:flex-row sm:items-start sm:justify-between">
+              <q className="text-base">{c.quote}</q>
               <Badge check={check(c.quote)} />
             </li>
           ))}

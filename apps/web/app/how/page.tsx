@@ -1,3 +1,4 @@
+import { SiteFooter } from "@/components/SiteFooter";
 import { Panel } from "@/components/ui";
 
 const gaps = [
@@ -25,8 +26,9 @@ const gaps = [
 
 export default function HowPage() {
   return (
-    <div className="space-y-8">
-      <h1 className="font-display text-3xl font-bold">How it works</h1>
+    <>
+    <main className="page space-y-8" data-bar="green">
+      <h1 className="title">How it works</h1>
       <ol className="grid gap-3 sm:grid-cols-2">
         {[
           "create_question — question, deadline and how it will be settled.",
@@ -38,13 +40,13 @@ export default function HowPage() {
         ].map((s, i) => (
           <li key={i}>
             <Panel className="flex gap-3 p-4">
-              <span className="font-mono text-seal">{i + 1}</span>
+              <span className="font-display text-xl text-gold">{i + 1}</span>
               <span className="text-sm">{s}</span>
             </Panel>
           </li>
         ))}
       </ol>
-      <h2 className="font-display text-2xl font-bold">MiroFish gaps it closes</h2>
+      <h2 className="sub">MiroFish gaps it closes</h2>
       <div className="space-y-3">
         {gaps.map((g) => (
           <Panel key={g.gap}>
@@ -62,6 +64,8 @@ export default function HowPage() {
         What this does not do: make MiroFish more accurate, or make an LLM deterministic. It makes cherry-picking, fabricated
         quotes and after-the-fact forecasts impossible, and measures accuracy in public.
       </Panel>
-    </div>
+    </main>
+    <SiteFooter />
+    </>
   );
 }

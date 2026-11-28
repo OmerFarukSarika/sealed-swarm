@@ -1,3 +1,4 @@
+import { SiteFooter } from "@/components/SiteFooter";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { explorer, getForecast, getQuestion, listRuns } from "@/lib/chain";
@@ -22,21 +23,22 @@ export default async function ForecastPage({ params }: { params: Promise<{ forec
   const revealed = runs.filter((r) => r.revealed).map((r) => r.probBps);
   const deadline = q?.deadline ?? 0;
   return (
-    <div className="space-y-8">
+    <>
+    <main className="page space-y-8" data-bar="green">
       <div className="space-y-2">
-        <Link href={`/q/${f.question}`} className="text-sm text-muted hover:text-ink">
+        <Link href={`/q/${f.question}`} className="back">
           ← question
         </Link>
-        <h1 className="font-display text-3xl font-bold leading-tight">{doc?.questionText ?? "Forecast"}</h1>
+        <h1 className="title">{doc?.questionText ?? "Forecast"}</h1>
         <div className="flex flex-wrap gap-2">
-          <Pill tone="seal">
+          <Pill tone="locked">
             {f.committed}/{f.nRuns} runs sealed
           </Pill>
           <Pill tone={f.revealed === f.nRuns ? "ok" : "warn"}>
             {f.revealed}/{f.nRuns} revealed
           </Pill>
           {f.scored && (
-            <Pill tone={f.revealed < f.nRuns ? "seal" : "ok"}>
+            <Pill tone={f.revealed < f.nRuns ? "bad" : "ok"}>
               Brier {(f.brierBps / 10000).toFixed(3)} {f.revealed < f.nRuns ? "(penalised: hidden runs)" : ""}
             </Pill>
           )}
@@ -70,8 +72,8 @@ export default async function ForecastPage({ params }: { params: Promise<{ forec
               <a className="text-xs underline" href={artifactUrl(artifactPaths.seed(f.address))}>
                 seed.md
               </a>{" "}
-              {seedIntegrity === "match" && <Pill tone="ok">✓ matches</Pill>}
-              {seedIntegrity === "mismatch" && <Pill tone="seal">✗ seed changed</Pill>}
+              {seedIntegrity === "match" && <Pill tone="ok">Matches</Pill>}
+              {seedIntegrity === "mismatch" && <Pill tone="bad">Seed changed</Pill>}
             </dd>
           </div>
           <div>
@@ -100,10 +102,10 @@ export default async function ForecastPage({ params }: { params: Promise<{ forec
       </Panel>
 
       <section className="space-y-3">
-        <h2 className="font-display text-xl font-bold">Sealed runs</h2>
-        <div className="overflow-x-auto rounded-lg border border-line bg-panel">
+        <h2 className="sub">Sealed runs</h2>
+        <div className="overflow-x-auto bg-panel">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wider text-muted">
+            <thead className="text-left text-sm text-muted">
               <tr className="border-b border-line">
                 <th className="px-4 py-2">Run</th>
                 <th className="px-4 py-2">Sealed at</th>
@@ -118,7 +120,7 @@ export default async function ForecastPage({ params }: { params: Promise<{ forec
                 <tr key={i} className="border-b border-line last:border-0">
                   <td className="px-4 py-2">#{i}</td>
                   <td className="px-4 py-2">{r ? when(r.committedAt) : "—"}</td>
-                  <td className="px-4 py-2">{r ? (r.committedAt < deadline ? <Pill tone="ok">yes</Pill> : <Pill tone="seal">no</Pill>) : <Pill tone="muted">not sealed</Pill>}</td>
+                  <td className="px-4 py-2">{r ? (r.committedAt < deadline ? <Pill tone="ok">yes</Pill> : <Pill tone="bad">no</Pill>) : <Pill tone="muted">not sealed</Pill>}</td>
                   <td className="px-4 py-2">{r ? <Hash value={r.logRoot} len={8} /> : "—"}</td>
                   <td className="px-4 py-2">{r?.revealed ? pct(r.probBps) : r ? <span className="text-muted">sealed</span> : "—"}</td>
                   <td className="px-4 py-2 text-right">
@@ -139,6 +141,8 @@ export default async function ForecastPage({ params }: { params: Promise<{ forec
           </table>
         </div>
       </section>
-    </div>
+    </main>
+    <SiteFooter />
+    </>
   );
 }

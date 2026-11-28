@@ -26,10 +26,10 @@ export function Distribution({
         </g>
       ))}
       {min !== null && max !== null && (
-        <rect x={x(min)} y={44} width={Math.max(2, x(max) - x(min))} height={16} rx={8} fill="var(--seal-soft)" />
+        <rect x={x(min)} y={44} width={Math.max(2, x(max) - x(min))} height={16} rx={8} fill="var(--line)" />
       )}
       {probs.map((p, i) => (
-        <circle key={i} cx={x(p)} cy={52} r={6} fill="var(--seal)" fillOpacity={0.85} stroke="var(--panel)" strokeWidth={2} />
+        <circle key={i} cx={x(p)} cy={52} r={6} fill="var(--gold)" stroke="var(--panel)" strokeWidth={2} />
       ))}
       {meanBps !== null && (
         <g>
@@ -40,7 +40,7 @@ export function Distribution({
         </g>
       )}
       {outcome !== null && (
-        <text x={x(outcome ? 10000 : 0)} y={94} textAnchor={outcome ? "end" : "start"} fontSize={11} fill="var(--ok)">
+        <text x={x(outcome ? 10000 : 0)} y={94} textAnchor={outcome ? "end" : "start"} fontSize={11} fill="var(--gold-pale)">
           outcome: {outcome ? "YES" : "NO"}
         </text>
       )}
