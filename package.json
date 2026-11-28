@@ -1,12 +1,17 @@
 {
   "name": "sealed-swarm",
   "private": true,
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "sync-idl": "node scripts/sync-idl.mjs",
-    "runner": "npm run cli -w apps/runner --"
+    "runner": "npm run cli -w apps/runner --",
+    "e2e:local": "npx tsx apps/runner/scripts/e2e-local.ts",
+    "test:program": "cargo test -p sealed_swarm"
   }
 }
