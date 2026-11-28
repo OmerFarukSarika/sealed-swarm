@@ -32,6 +32,9 @@ pub fn handle_create_question(
 ) -> Result<()> {
     require!(uri.len() <= MAX_URI_LEN, ErrorCode::UriTooLong);
     require!(deadline > Clock::get()?.unix_timestamp, ErrorCode::DeadlineInPast);
+    if let Resolution::PythAbove { expo, .. } = resolution {
+        require!((MIN_EXPO..=MAX_EXPO).contains(&expo), ErrorCode::InvalidExpo);
+    }
     let question = &mut ctx.accounts.question;
     question.creator = ctx.accounts.creator.key();
     question.id = id;

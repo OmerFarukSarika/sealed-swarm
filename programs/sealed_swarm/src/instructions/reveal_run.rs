@@ -21,6 +21,7 @@ pub struct RevealRun<'info> {
 pub fn handle_reveal_run(ctx: Context<RevealRun>, _index: u8, prob_bps: u16, salt: [u8; 32]) -> Result<()> {
     require!(Clock::get()?.unix_timestamp >= ctx.accounts.question.deadline, ErrorCode::TooEarly);
     require!(prob_bps <= MAX_BPS, ErrorCode::InvalidProbability);
+    require!(!ctx.accounts.forecast.scored, ErrorCode::AlreadyScored);
     let run = &mut ctx.accounts.run;
     require!(!run.revealed, ErrorCode::AlreadyRevealed);
     let digest = hashv(&[&prob_bps.to_le_bytes(), &salt]).to_bytes();

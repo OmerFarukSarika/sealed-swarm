@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { extractCitations } from '../src/citations';
-import { loadState, nextRunIndex, saveState, type ForecastState } from '../src/state';
+import { loadState, nextRunIndex, pendingRun, runsToPublish, runsToUpload, saveState, type ForecastState } from '../src/state';
 import { recipeHash, type RecipeSpec } from '../src/recipe';
 import { toHex } from '@sealed-swarm/core';
 
@@ -53,6 +53,21 @@ describe('state', () => {
 
   test('resume skips committed runs', () => {
     expect(nextRunIndex(sample())).toBe(2);
+  });
+
+  test('a run saved before its commit tx is pending and is retried, not re-simulated', () => {
+    const s = sample();
+    s.runs.push({ index: 2, probBps: 5000, saltHex: 'ee', logRootHex: 'ff', leafCount: 4, committed: false, revealed: false });
+    expect(pendingRun(s)?.index).toBe(2);
+    expect(nextRunIndex(s)).toBe(3);
+  });
+
+  test('committed but not uploaded runs are re-uploaded; revealed but unpublished runs are re-published', () => {
+    const s = sample();
+    s.runs[0]!.uploaded = true;
+    s.runs[1]!.revealed = true;
+    expect(runsToUpload(s).map((r) => r.index)).toEqual([1]);
+    expect(runsToPublish(s).map((r) => r.index)).toEqual([1]);
   });
 
   test('roundtrips through disk', () => {

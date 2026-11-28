@@ -19,6 +19,7 @@ export interface QuestionView {
   address: string;
   creator: string;
   uri: string;
+  questionHash: string;
   deadline: number;
   outcome: boolean | null;
   resolvedAt: number;
@@ -81,6 +82,7 @@ function toQuestion(address: PublicKey, q: Raw<"question">): QuestionView {
     address: address.toBase58(),
     creator: q.creator.toBase58(),
     uri: q.uri,
+    questionHash: toHex(Uint8Array.from(q.questionHash)),
     deadline: Number(q.deadline.toString()),
     outcome: q.outcome ?? null,
     resolvedAt: Number(q.resolvedAt.toString()),

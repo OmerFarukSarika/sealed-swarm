@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { fromHex } from "@sealed-swarm/core";
-import { verifyCitation, type CitationCheck } from "@/lib/verify";
+import { buildTree, findLineForQuote, fromHex, proofFor, toHex, verifyProof } from "@sealed-swarm/core";
+import type { CitationCheck } from "@/lib/verify";
+import { reportStatus } from "@/lib/integrity";
 import type { Citation } from "@/lib/artifacts";
+
+const MIN_QUOTE = 12;
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; lines: string[] };
 
@@ -16,10 +19,19 @@ function Badge({ check }: { check: CitationCheck }) {
 }
 
 /** Downloads the run log, rebuilds its Merkle root in the browser and checks it against the root read from Solana. */
-export function QuoteChecker({ actionsUrl, logRootHex, citations }: { actionsUrl: string; logRootHex: string; citations: Citation[] }) {
+export function QuoteChecker({
+  actionsUrl,
+  logRootHex,
+  citations,
+  report,
+}: {
+  actionsUrl: string;
+  logRootHex: string;
+  citations: Citation[];
+  report: string | null;
+}) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [input, setInput] = useState("");
-  const root = useMemo(() => fromHex(logRootHex), [logRootHex]);
 
   useEffect(() => {
     let alive = true;
@@ -32,29 +44,44 @@ export function QuoteChecker({ actionsUrl, logRootHex, citations }: { actionsUrl
     };
   }, [actionsUrl]);
 
+  // Build the tree once; every quote check reuses it.
+  const tree = useMemo(() => (load.state === "ready" && load.lines.length ? buildTree(load.lines) : null), [load]);
+  const logOk = tree !== null && toHex(tree.root) === logRootHex;
+
+  const check = (quote: string): CitationCheck => {
+    if (!tree || load.state !== "ready") return { status: "not-found" };
+    if (!logOk) return { status: "tampered" };
+    const i = findLineForQuote(quote.trim(), load.lines);
+    if (i === null) return { status: "not-found" };
+    return verifyProof(load.lines[i]!, i, proofFor(tree, i), fromHex(logRootHex), load.lines.length)
+      ? { status: "verified", lineIndex: i }
+      : { status: "tampered" };
+  };
+
   if (load.state === "loading") return <p className="text-sm text-muted">Downloading the sealed log and rebuilding its Merkle root…</p>;
   if (load.state === "error") return <p className="text-sm text-seal">{load.message}</p>;
 
-  const logOk = verifyCitation("", load.lines, root).status !== "tampered";
-  const custom = input.trim() ? verifyCitation(input, load.lines, root) : null;
+  const rStatus = report !== null ? reportStatus(report, load.lines) : null;
+  const trimmed = input.trim();
 
   return (
     <div className="space-y-5">
-      <p className="text-sm">
-        {logOk ? (
-          <span className="text-ok">
-            ✓ The {load.lines.length.toLocaleString("en-US")}-line log served here hashes to the root sealed on-chain.
-          </span>
-        ) : (
-          <span className="text-seal">✗ The served log does not hash to the on-chain root. Nothing in it can be trusted.</span>
-        )}
-      </p>
+      <ul className="space-y-1 text-sm">
+        <li className={logOk ? "text-ok" : "text-seal"}>
+          {logOk
+            ? `✓ The ${load.lines.length.toLocaleString("en-US")}-line log served here hashes to the root sealed on-chain.`
+            : "✗ The served log does not hash to the on-chain root. Nothing in it can be trusted."}
+        </li>
+        {rStatus === "match" && <li className="text-ok">✓ The report below is the one sealed with this run.</li>}
+        {rStatus === "mismatch" && <li className="text-seal">✗ The report was changed after the run was sealed.</li>}
+        {rStatus === "unsealed" && <li className="text-warn">The report hash is not part of this log.</li>}
+      </ul>
 
       <div className="space-y-2">
         <label htmlFor="quote" className="text-sm font-medium">
           Check any quote
         </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             id="quote"
             value={input}
@@ -62,7 +89,10 @@ export function QuoteChecker({ actionsUrl, logRootHex, citations }: { actionsUrl
             placeholder="Paste a sentence the report attributes to an agent"
             className="flex-1 rounded-md border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-ink"
           />
-          {custom && <Badge check={custom} />}
+          {trimmed.length >= MIN_QUOTE && <Badge check={check(trimmed)} />}
+          {trimmed.length > 0 && trimmed.length < MIN_QUOTE && (
+            <span className="text-xs text-muted">Use at least {MIN_QUOTE} characters.</span>
+          )}
         </div>
       </div>
 
@@ -73,7 +103,7 @@ export function QuoteChecker({ actionsUrl, logRootHex, citations }: { actionsUrl
           {citations.map((c, i) => (
             <li key={i} className="flex flex-col gap-1 border-l-2 border-line pl-3 sm:flex-row sm:items-start sm:justify-between">
               <q className="text-sm">{c.quote}</q>
-              <Badge check={verifyCitation(c.quote, load.lines, root)} />
+              <Badge check={check(c.quote)} />
             </li>
           ))}
         </ul>

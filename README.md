@@ -29,8 +29,10 @@
 2. `preregister` — seed hash, recipe, and the number of runs N. Only before the deadline.
 3. `commit_run` × N — for each MiroFish run: the Merkle root of its action log and `sha256(probability_bps u16 LE ‖ salt)`. Only before the deadline, strictly in order.
 4. `reveal_run` × N — after the deadline; the program checks each answer against its commitment.
-5. `resolve_with_pyth` — permissionless; reads a fully verified Pyth `PriceUpdateV2` published within one hour after the deadline. Or `resolve_question` by the named resolver.
-6. `score_forecast` — permissionless; Brier score of the mean, `(mean − outcome·10000)² / 10000`. If fewer than N runs were revealed, the score is 10000 (worst) and the recipe's `incomplete` counter goes up.
+5. `resolve_with_pyth` — permissionless; reads a fully verified Pyth `PriceUpdateV2` published within 120 seconds after the deadline (short, so nobody can shop for a favourable price). Or `resolve_question` by the named resolver.
+6. `score_forecast` — permissionless; Brier score of the mean, `(mean − outcome·10000)² / 10000`. A complete forecast can be scored at once. If fewer than N runs were revealed, scoring waits until the one-hour reveal window closes, then writes 10000 (worst) and increments the recipe's `incomplete` counter. No reveal is accepted after scoring.
+
+Each run's sealed log ends with one extra leaf, `{"kind":"report_sha256","sha256":…}`, so the report cannot be swapped after the commit either.
 
 The probability of one run comes from MiroFish's own interview feature: after the simulation every agent is asked the question and must start its answer with YES or NO. `p = yes / (yes + no)`; abstentions are excluded; no valid vote means 50%.
 
@@ -122,16 +124,17 @@ npm run dev -w apps/web
 ## Tests
 
 ```bash
-npm run test:program   # 20 LiteSVM tests: happy path, deadline edges, wrong salt, out-of-order, partial reveal penalty, Pyth (owner, verification level, feed, window, expo rescale)
-npm test               # core (13), runner (18), web (4)
-npm run e2e:local      # full flow on solana-test-validator: honest forecaster Brier 0.16, hidden-run forecaster 1.0
+npm run test:program   # 24 LiteSVM tests: happy path, deadline edges, wrong salt, out-of-order, partial-reveal penalty, reveal window, Pyth (owner, verification level, feed, 120 s window, expo range and rescale)
+npm test               # core (15), runner (21), web (8)
+npm run e2e:local      # full flow on solana-test-validator: honest forecaster Brier 0.16; hidden-run forecaster cannot be scored until the reveal window closes
 ```
 
 ## Security notes and limits
 
 - Sealed Swarm does not make MiroFish more accurate and does not make an LLM deterministic. It makes cherry-picking, backdating and fabricated quotes detectable, and measures accuracy in public.
 - It does not prove that a log was produced by MiroFish (hardware attestation, as proposed in #710, could be added). The deadline makes faking pointless: a fabricated log cannot know the outcome.
-- `resolve_with_pyth` accepts only fully verified `PriceUpdateV2` accounts owned by the Pyth Receiver, for the question's feed, published within one hour after the deadline.
+- `resolve_with_pyth` accepts only fully verified `PriceUpdateV2` accounts owned by the Pyth Receiver, for the question's feed, published within 120 seconds after the deadline. The runner waits for the first sponsored-feed update after the deadline and settles immediately.
+- The web app re-hashes the question text, the seed and each report against the hashes sealed on-chain and flags any change.
 - Resolver questions trust the named resolver.
 
 ## Built at Dev3pack

@@ -600,6 +600,16 @@
     },
     {
       "code": 6017,
+      "name": "RevealWindowOpen",
+      "msg": "Reveal window still open and not every run is revealed"
+    },
+    {
+      "code": 6018,
+      "name": "InvalidExpo",
+      "msg": "Price exponent out of range"
+    },
+    {
+      "code": 6019,
       "name": "UriTooLong",
       "msg": "URI is too long"
     }

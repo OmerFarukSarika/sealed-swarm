@@ -8,8 +8,15 @@ export interface RunState {
   saltHex: string;
   logRootHex: string;
   leafCount: number;
+  /** false while the commit tx is in flight: the run is retried with the same salt, never re-simulated. */
   committed: boolean;
   revealed: boolean;
+  /** Artifacts (log, report, citations, manifest) uploaded to storage. */
+  uploaded?: boolean;
+  /** probBps, salt and interviews published after reveal. */
+  published?: boolean;
+  commitTx?: string;
+  revealTx?: string;
 }
 
 export interface ForecastState {
@@ -17,10 +24,25 @@ export interface ForecastState {
   question: string;
   nRuns: number;
   runs: RunState[];
+  /** seed.md and forecast.json uploaded. */
+  forecastUploaded?: boolean;
 }
 
+/** Index of the next run to simulate: every run already in state (committed or pending) is kept. */
 export function nextRunIndex(state: ForecastState): number {
-  return state.runs.filter((r) => r.committed).length;
+  return state.runs.length;
+}
+
+export function pendingRun(state: ForecastState): RunState | undefined {
+  return state.runs.find((r) => !r.committed);
+}
+
+export function runsToUpload(state: ForecastState): RunState[] {
+  return state.runs.filter((r) => r.committed && !r.uploaded);
+}
+
+export function runsToPublish(state: ForecastState): RunState[] {
+  return state.runs.filter((r) => r.revealed && !r.published);
 }
 
 export function loadState(dir: string, forecast: string): ForecastState | null {

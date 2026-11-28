@@ -3,21 +3,23 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { PublicKey } from '@solana/web3.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { buildTree, commitHash, fromHex, randomSalt, toHex } from '@sealed-swarm/core';
+import { buildTree, commitHash, fromHex, randomSalt, reportLeaf, toHex } from '@sealed-swarm/core';
 import { Chain, type Resolution } from './chain';
 import { extractCitations } from './citations';
 import { config } from './config';
 import { MiroFishClient } from './mirofish';
 import { INTERVIEW_TEMPLATE, interviewPrompt, probabilityFromInterviews, type InterviewAnswer } from './probability';
-import { FEEDS, priceFeedAccount } from './pyth';
+import { FEEDS, priceFeedAccount, readPriceUpdate } from './pyth';
 import { recipeHash, recipeJson, type RecipeSpec } from './recipe';
 import { fetchSeed } from './seed';
-import { loadState, nextRunIndex, saveState, type ForecastState } from './state';
+import { loadState, nextRunIndex, pendingRun, runsToPublish, runsToUpload, saveState, type ForecastState, type RunState } from './state';
 import { ArtifactStore, paths } from './storage';
 
 const log = (msg: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${msg}`);
 /** Leave this much time before the deadline when deciding whether another MiroFish run can still be committed. */
 const MIN_RUN_WINDOW_SECS = 20 * 60;
+/** Must match PYTH_MAX_DELAY_SECS in the program. */
+const PYTH_WINDOW_SECS = 120;
 
 const chain = () => new Chain(config.rpcUrl(), config.keypairPath());
 const store = () => new ArtifactStore(config.supabaseUrl(), config.supabaseServiceKey(), config.bucket());
@@ -71,6 +73,37 @@ async function questionCreate(args: string[]) {
   log(`question ${question.toBase58()} created (tx ${tx})`);
 }
 
+async function uploadForecast(s: ArtifactStore, f: string, state: ForecastState, doc: QuestionDoc, spec: RecipeSpec, seed: string, urls: string[]) {
+  await s.put(paths.seed(f), seed, 'text/markdown');
+  await s.put(
+    paths.forecast(f),
+    JSON.stringify(
+      {
+        question: state.question,
+        questionText: doc.text,
+        recipe: JSON.parse(recipeJson(spec)) as unknown,
+        recipeHash: toHex(recipeHash(spec)),
+        seedHash: toHex(sha256(new TextEncoder().encode(seed))),
+        seedUrls: urls,
+      },
+      null,
+      2,
+    ),
+  );
+}
+
+async function uploadRun(s: ArtifactStore, f: string, runDir: string, i: number, logRootHex: string, committedTx: string | undefined) {
+  const lines = readFileSync(join(runDir, `run-${i}.actions.jsonl`), 'utf8').split('\n');
+  const report = readFileSync(join(runDir, `run-${i}.report.md`), 'utf8');
+  await s.put(paths.run(f, i, 'actions.jsonl'), lines.join('\n'), 'application/x-ndjson');
+  await s.put(paths.run(f, i, 'report.md'), report, 'text/markdown');
+  await s.put(paths.run(f, i, 'citations.json'), JSON.stringify(extractCitations(report, lines.slice(0, -1)), null, 2));
+  await s.put(
+    paths.run(f, i, 'manifest.json'),
+    JSON.stringify({ index: i, logRoot: logRootHex, leafCount: lines.length, committedTx: committedTx ?? null }, null, 2),
+  );
+}
+
 async function forecastRun(args: string[]) {
   const { values } = parseArgs({
     args,
@@ -88,45 +121,56 @@ async function forecastRun(args: string[]) {
   const q = await c.program.account.question.fetch(question);
   const doc = JSON.parse(await (await fetch(q.uri)).text()) as QuestionDoc;
   const forecast = c.forecastPda(question, c.wallet.publicKey);
+  const f = forecast.toBase58();
   const dir = config.stateDir();
-  const runDir = join(dir, forecast.toBase58());
+  const runDir = join(dir, f);
   mkdirSync(runDir, { recursive: true });
   const seedPath = join(runDir, 'seed.md');
-  const nRuns = Number(values.n);
+  const urls = values.urls.split(',');
   const spec = recipe(Number(values.rounds));
+  const deadline = Number(q.deadline);
+  const now = () => Math.floor(Date.now() / 1000);
 
-  let state = loadState(dir, forecast.toBase58());
+  let state = loadState(dir, f);
   if (!state) {
+    if (await c.exists(forecast)) {
+      throw new Error(`forecast ${f} is already pre-registered on-chain but local state is missing in ${dir}`);
+    }
     log('fetching seed with Firecrawl');
-    const seed = await fetchSeed(values.urls.split(','), config.firecrawlKey());
+    const seed = await fetchSeed(urls, config.firecrawlKey());
     writeFileSync(seedPath, seed.markdown);
     const recipePda = await c.ensureRecipe(recipeHash(spec));
-    const tx = await c.preregister(question, recipePda, seed.seedHash, nRuns);
-    log(`preregistered forecast ${forecast.toBase58()} (N=${nRuns}, tx ${tx})`);
-    await s.put(paths.seed(forecast.toBase58()), seed.markdown, 'text/markdown');
-    await s.put(
-      paths.forecast(forecast.toBase58()),
-      JSON.stringify(
-        {
-          question: question.toBase58(),
-          questionText: doc.text,
-          recipe: JSON.parse(recipeJson(spec)) as unknown,
-          recipeHash: toHex(recipeHash(spec)),
-          seedHash: toHex(seed.seedHash),
-          seedUrls: values.urls.split(','),
-          preregisterTx: tx,
-        },
-        null,
-        2,
-      ),
-    );
-    state = { forecast: forecast.toBase58(), question: question.toBase58(), nRuns, runs: [] };
+    const tx = await c.preregister(question, recipePda, seed.seedHash, Number(values.n));
+    state = { forecast: f, question: question.toBase58(), nRuns: Number(values.n), runs: [], forecastUploaded: false };
+    saveState(dir, state);
+    log(`preregistered forecast ${f} (N=${state.nRuns}, tx ${tx})`);
+  }
+  if (!state.forecastUploaded) {
+    await uploadForecast(s, f, state, doc, spec, readFileSync(seedPath, 'utf8'), urls);
+    state.forecastUploaded = true;
+    saveState(dir, state);
+  }
+
+  // A run whose commit tx may or may not have landed: check the chain, retry with the same salt if needed.
+  const pending = pendingRun(state);
+  if (pending) {
+    const onChain = await c.program.account.run.fetchNullable(c.runPda(forecast, pending.index));
+    if (onChain && toHex(Uint8Array.from(onChain.logRoot)) === pending.logRootHex) {
+      log(`run ${pending.index} was already committed on-chain`);
+    } else if (onChain) {
+      throw new Error(`run ${pending.index} on-chain root differs from local state; refusing to continue`);
+    } else {
+      if (now() >= deadline) throw new Error(`deadline passed before run ${pending.index} could be committed`);
+      await c.commitRun(question, forecast, pending.index, fromHex(pending.logRootHex), commitHash(pending.probBps, fromHex(pending.saltHex)));
+      log(`committed pending run ${pending.index}`);
+    }
+    pending.committed = true;
     saveState(dir, state);
   }
 
   const mf = new MiroFishClient(config.mirofishUrl());
   for (let i = nextRunIndex(state); i < state.nRuns; i++) {
-    const secondsLeft = Number(q.deadline) - Math.floor(Date.now() / 1000);
+    const secondsLeft = deadline - now();
     if (secondsLeft < MIN_RUN_WINDOW_SECS) {
       log(`only ${secondsLeft}s to deadline — stopping; runs ${i}..${state.nRuns - 1} will count as unrevealed`);
       break;
@@ -140,30 +184,35 @@ async function forecastRun(args: string[]) {
       log: (m) => log(`  mirofish: ${m}`),
     });
     const prob = probabilityFromInterviews(art.interviews);
-    const tree = buildTree(art.actionsJsonl);
+    // The report is bound to the seal as the last leaf, so it cannot be swapped after the commit.
+    const lines = [...art.actionsJsonl, reportLeaf(art.reportMarkdown)];
+    const tree = buildTree(lines);
     const salt = randomSalt();
+    writeFileSync(join(runDir, `run-${i}.actions.jsonl`), lines.join('\n'));
+    writeFileSync(join(runDir, `run-${i}.report.md`), art.reportMarkdown);
     writeFileSync(join(runDir, `run-${i}.interviews.json`), JSON.stringify(art.interviews, null, 2));
-    const tx = await c.commitRun(question, forecast, i, tree.root, commitHash(prob.probBps, salt));
-    state.runs.push({
+    const run: RunState = {
       index: i,
       probBps: prob.probBps,
       saltHex: toHex(salt),
       logRootHex: toHex(tree.root),
-      leafCount: art.actionsJsonl.length,
-      committed: true,
+      leafCount: lines.length,
+      committed: false,
       revealed: false,
-    });
+    };
+    state.runs.push(run);
+    saveState(dir, state); // salt is on disk before the transaction is sent
+    const tx = await c.commitRun(question, forecast, i, tree.root, commitHash(prob.probBps, salt));
+    run.committed = true;
+    run.commitTx = tx;
     saveState(dir, state);
-    log(`  committed run ${i}: ${art.actionsJsonl.length} actions, root ${toHex(tree.root).slice(0, 12)}… (tx ${tx})`);
+    log(`  committed run ${i}: ${lines.length} leaves, root ${run.logRootHex.slice(0, 12)}… (tx ${tx})`);
+  }
 
-    const f = forecast.toBase58();
-    await s.put(paths.run(f, i, 'actions.jsonl'), art.actionsJsonl.join('\n'), 'application/x-ndjson');
-    await s.put(paths.run(f, i, 'report.md'), art.reportMarkdown, 'text/markdown');
-    await s.put(paths.run(f, i, 'citations.json'), JSON.stringify(extractCitations(art.reportMarkdown, art.actionsJsonl), null, 2));
-    await s.put(
-      paths.run(f, i, 'manifest.json'),
-      JSON.stringify({ index: i, simulationId: art.simulationId, logRoot: toHex(tree.root), leafCount: art.actionsJsonl.length, committedTx: tx }, null, 2),
-    );
+  for (const run of runsToUpload(state)) {
+    await uploadRun(s, f, runDir, run.index, run.logRootHex, run.commitTx);
+    run.uploaded = true;
+    saveState(dir, state);
   }
 }
 
@@ -178,26 +227,42 @@ async function forecastReveal(args: string[]) {
   /** --only 0,1,2 reveals a subset (used to demonstrate the incomplete-reveal penalty). */
   const only = values.only ? new Set(values.only.split(',').map(Number)) : null;
   for (const run of state.runs) {
-    if (run.revealed || (only && !only.has(run.index))) continue;
-    const tx = await c.revealRun(new PublicKey(state.question), new PublicKey(state.forecast), run.index, run.probBps, fromHex(run.saltHex));
+    if (!run.committed || run.revealed || (only && !only.has(run.index))) continue;
+    const onChain = await c.program.account.run.fetch(c.runPda(new PublicKey(state.forecast), run.index));
+    if (!onChain.revealed) {
+      run.revealTx = await c.revealRun(new PublicKey(state.question), new PublicKey(state.forecast), run.index, run.probBps, fromHex(run.saltHex));
+    }
     run.revealed = true;
     saveState(dir, state);
+    log(`revealed run ${run.index}: ${run.probBps} bps`);
+  }
+  for (const run of runsToPublish(state)) {
     const interviews = JSON.parse(
       readFileSync(join(dir, state.forecast, `run-${run.index}.interviews.json`), 'utf8'),
     ) as InterviewAnswer[];
     const prob = probabilityFromInterviews(interviews);
     await s.put(paths.run(state.forecast, run.index, 'interviews.json'), JSON.stringify(interviews, null, 2));
-    const manifestUrl = s.publicUrl(paths.run(state.forecast, run.index, 'manifest.json'));
-    const manifest = (await (await fetch(manifestUrl)).json()) as Record<string, unknown>;
     await s.put(
       paths.run(state.forecast, run.index, 'manifest.json'),
       JSON.stringify(
-        { ...manifest, probBps: run.probBps, salt: run.saltHex, yes: prob.yes, no: prob.no, abstain: prob.abstain, revealTx: tx },
+        {
+          index: run.index,
+          logRoot: run.logRootHex,
+          leafCount: run.leafCount,
+          committedTx: run.commitTx ?? null,
+          probBps: run.probBps,
+          salt: run.saltHex,
+          yes: prob.yes,
+          no: prob.no,
+          abstain: prob.abstain,
+          revealTx: run.revealTx ?? null,
+        },
         null,
         2,
       ),
     );
-    log(`revealed run ${run.index}: ${run.probBps} bps (tx ${tx})`);
+    run.published = true;
+    saveState(dir, state);
   }
 }
 
@@ -207,15 +272,31 @@ async function questionResolve(args: string[]) {
   const c = chain();
   const question = new PublicKey(values.question);
   const q = await c.program.account.question.fetch(question);
+  const deadline = Number(q.deadline);
   if ('pythAbove' in q.resolution && q.resolution.pythAbove) {
-    const feedIdHex = Buffer.from(q.resolution.pythAbove.feedId).toString('hex');
-    const tx = await c.resolveWithPyth(question, priceFeedAccount(feedIdHex));
-    log(`resolved from Pyth (tx ${tx})`);
-  } else {
-    if (values.outcome !== 'yes' && values.outcome !== 'no') throw new Error('--outcome yes|no is required for resolver questions');
-    const tx = await c.resolve(question, values.outcome === 'yes');
-    log(`resolved ${values.outcome} (tx ${tx})`);
+    // The program only accepts a price published within PYTH_WINDOW_SECS after the deadline:
+    // wait for the first sponsored-feed update at or after the deadline, then settle immediately.
+    const account = priceFeedAccount(Buffer.from(q.resolution.pythAbove.feedId).toString('hex'));
+    const conn = c.program.provider.connection;
+    for (;;) {
+      const info = await conn.getAccountInfo(account, 'confirmed');
+      if (!info) throw new Error(`Pyth feed account ${account.toBase58()} not found on this cluster`);
+      const update = readPriceUpdate(info.data);
+      if (update.publishTime > deadline + PYTH_WINDOW_SECS) {
+        throw new Error(`latest Pyth price is ${update.publishTime - deadline}s after the deadline; the ${PYTH_WINDOW_SECS}s window was missed`);
+      }
+      if (update.publishTime >= deadline) {
+        const tx = await c.resolveWithPyth(question, account);
+        log(`resolved from Pyth: price ${Number(update.price) * 10 ** update.expo} at ${update.publishTime} (tx ${tx})`);
+        return;
+      }
+      log(`waiting for a Pyth update after the deadline (${deadline - update.publishTime}s to go)`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
   }
+  if (values.outcome !== 'yes' && values.outcome !== 'no') throw new Error('--outcome yes|no is required for resolver questions');
+  const tx = await c.resolve(question, values.outcome === 'yes');
+  log(`resolved ${values.outcome} (tx ${tx})`);
 }
 
 async function forecastScore(args: string[]) {

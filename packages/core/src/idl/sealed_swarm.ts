@@ -606,6 +606,16 @@ export type SealedSwarm = {
     },
     {
       "code": 6017,
+      "name": "revealWindowOpen",
+      "msg": "Reveal window still open and not every run is revealed"
+    },
+    {
+      "code": 6018,
+      "name": "invalidExpo",
+      "msg": "Price exponent out of range"
+    },
+    {
+      "code": 6019,
       "name": "uriTooLong",
       "msg": "URI is too long"
     }

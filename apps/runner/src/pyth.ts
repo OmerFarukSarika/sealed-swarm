@@ -15,3 +15,22 @@ export function priceFeedAccount(feedIdHex: string, shard = 0): PublicKey {
   shardBytes.writeUInt16LE(shard);
   return PublicKey.findProgramAddressSync([shardBytes, Buffer.from(fromHex(feedIdHex))], PYTH_PUSH_ORACLE)[0];
 }
+
+export interface PriceUpdate {
+  feedIdHex: string;
+  price: bigint;
+  expo: number;
+  publishTime: number;
+}
+
+/** Same layout the program parses: disc[8] | write_authority[32] | verification(Full=1) | message... */
+export function readPriceUpdate(data: Buffer): PriceUpdate {
+  if (data[40] !== 1) throw new Error('Pyth price update is not fully verified');
+  const m = data.subarray(41);
+  return {
+    feedIdHex: m.subarray(0, 32).toString('hex'),
+    price: m.readBigInt64LE(32),
+    expo: m.readInt32LE(48),
+    publishTime: Number(m.readBigInt64LE(52)),
+  };
+}

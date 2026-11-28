@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { buildTree, commitHash, randomSalt } from '@sealed-swarm/core';
+import { buildTree, commitHash, randomSalt, reportLeaf } from '@sealed-swarm/core';
 import { Chain } from '../src/chain';
 import { extractCitations } from '../src/citations';
 import { recipeHash, recipeJson, type RecipeSpec } from '../src/recipe';
@@ -84,13 +84,14 @@ async function seal(keypairFile: string, question: Chain['program']['programId']
   );
   const salts: Uint8Array[] = [];
   for (let i = 0; i < probs.length; i++) {
-    const { lines, report } = fakeRun(i);
+    const { lines: actions, report } = fakeRun(i);
+    const lines = [...actions, reportLeaf(report)];
     const salt = randomSalt();
     salts.push(salt);
     const tx = await chain.commitRun(question, forecast, i, buildTree(lines).root, commitHash(probs[i]!, salt));
     put(paths.run(f, i, 'actions.jsonl'), lines.join('\n'));
     put(paths.run(f, i, 'report.md'), report);
-    put(paths.run(f, i, 'citations.json'), JSON.stringify(extractCitations(report, lines)));
+    put(paths.run(f, i, 'citations.json'), JSON.stringify(extractCitations(report, actions)));
     put(paths.run(f, i, 'manifest.json'), JSON.stringify({ index: i, simulationId: `sim_${i}`, logRoot: '', leafCount: lines.length, committedTx: tx }));
   }
   log(`${f}: sealed ${probs.length} runs`);
@@ -148,9 +149,14 @@ async function main() {
   await cheater.reveal();
   await admin.resolve(question, true);
   const hb = await honest.score();
-  const cb = await cheater.score();
   if (hb !== 1600) throw new Error(`honest brier expected 1600, got ${hb}`);
-  if (cb !== 10000) throw new Error(`cheater brier expected 10000, got ${cb}`);
+  // The cheater hid runs: scoring is refused until the 1-hour reveal window closes, then it scores 10000.
+  const early = await cheater.score().then(
+    () => 'scored',
+    (e: unknown) => String(e),
+  );
+  if (!early.includes('RevealWindowOpen')) throw new Error(`cheater should not be scorable yet, got: ${early}`);
+  log('cheater: scoring refused while the reveal window is open (as designed)');
   log(`OK — artifacts in ${out}; question ${question.toBase58()}; honest ${honest.forecast}`);
 }
 

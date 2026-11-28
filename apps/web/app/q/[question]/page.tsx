@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { explorer, getQuestion, listForecasts } from "@/lib/chain";
-import { fetchJson, type QuestionDoc } from "@/lib/artifacts";
+import { fetchText, type QuestionDoc } from "@/lib/artifacts";
+import { hashStatus } from "@/lib/integrity";
 import { Hash, Label, Panel, Pill, pct, when } from "@/components/ui";
 import { questionState } from "@/lib/questionState";
 
@@ -11,12 +12,18 @@ export default async function QuestionPage({ params }: { params: Promise<{ quest
   const { question } = await params;
   const q = await getQuestion(question).catch(() => null);
   if (!q) notFound();
-  const [doc, forecasts] = await Promise.all([fetchJson<QuestionDoc>(q.uri), listForecasts(q.address)]);
+  const [raw, forecasts] = await Promise.all([fetchText(q.uri), listForecasts(q.address)]);
+  const doc = raw ? (JSON.parse(raw) as QuestionDoc) : null;
+  const integrity = hashStatus(raw, q.questionHash);
   const s = questionState(q);
   return (
     <div className="space-y-8">
       <div className="space-y-3">
-        <Pill tone={s.tone}>{s.label}</Pill>
+        <div className="flex flex-wrap gap-2">
+          <Pill tone={s.tone}>{s.label}</Pill>
+          {integrity === "match" && <Pill tone="ok">✓ text matches the hash sealed at creation</Pill>}
+          {integrity === "mismatch" && <Pill tone="seal">✗ text was changed after creation</Pill>}
+        </div>
         <h1 className="font-display text-3xl font-bold leading-tight">{doc?.text ?? "Question"}</h1>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>

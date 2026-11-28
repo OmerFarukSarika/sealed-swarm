@@ -80,6 +80,7 @@ export default async function RunPage({ params }: { params: Promise<{ forecast: 
             actionsUrl={artifactUrl(artifactPaths.run(f.address, i, "actions.jsonl"))}
             logRootHex={run.logRoot}
             citations={citations ?? []}
+            report={report}
           />
         ) : (
           <NotConfigured what="Artifact storage" />

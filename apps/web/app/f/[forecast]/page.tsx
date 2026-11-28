@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { explorer, getForecast, getQuestion, listRuns } from "@/lib/chain";
-import { artifactPaths, artifactUrl, fetchJson, type ForecastDoc } from "@/lib/artifacts";
+import { artifactPaths, artifactUrl, fetchJson, fetchText, type ForecastDoc } from "@/lib/artifacts";
+import { hashStatus } from "@/lib/integrity";
 import { Distribution } from "@/components/Distribution";
 import { Hash, Label, Panel, Pill, pct, when } from "@/components/ui";
 
@@ -11,11 +12,13 @@ export default async function ForecastPage({ params }: { params: Promise<{ forec
   const { forecast } = await params;
   const f = await getForecast(forecast).catch(() => null);
   if (!f) notFound();
-  const [q, runs, doc] = await Promise.all([
+  const [q, runs, doc, seed] = await Promise.all([
     getQuestion(f.question),
     listRuns(f.address),
     fetchJson<ForecastDoc>(artifactPaths.forecast(f.address)),
+    fetchText(artifactPaths.seed(f.address)),
   ]);
+  const seedIntegrity = hashStatus(seed, f.seedHash);
   const revealed = runs.filter((r) => r.revealed).map((r) => r.probBps);
   const deadline = q?.deadline ?? 0;
   return (
@@ -66,7 +69,9 @@ export default async function ForecastPage({ params }: { params: Promise<{ forec
               <Hash value={f.seedHash} len={12} />{" "}
               <a className="text-xs underline" href={artifactUrl(artifactPaths.seed(f.address))}>
                 seed.md
-              </a>
+              </a>{" "}
+              {seedIntegrity === "match" && <Pill tone="ok">✓ matches</Pill>}
+              {seedIntegrity === "mismatch" && <Pill tone="seal">✗ seed changed</Pill>}
             </dd>
           </div>
           <div>

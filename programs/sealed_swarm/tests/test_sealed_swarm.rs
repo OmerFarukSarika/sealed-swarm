@@ -312,7 +312,7 @@ fn partial_reveal_punished_and_not_rescored() {
     for i in 0..5u8 {
         commit_run(&mut env, question, forecast, &f, i, 9000).unwrap();
     }
-    env.warp(DEADLINE + 10);
+    env.warp(DEADLINE + 3600);
     for i in 0..3u8 {
         reveal_run(&mut env, question, forecast, &f, i, 9000, salt(i)).unwrap();
     }
@@ -462,7 +462,7 @@ fn pyth_rejects_price_published_too_late() {
     let mut env = Env::new();
     let q = create_pyth_question(&mut env, 53, 1);
     env.warp(DEADLINE + 7200);
-    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 5, -8, DEADLINE + 3601, true), receiver());
+    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 5, -8, DEADLINE + 121, true), receiver());
     let err = resolve_pyth(&mut env, q, acc).unwrap_err();
     assert!(err.contains(&custom(ErrorCode::StalePrice)), "{err}");
 }
@@ -506,4 +506,69 @@ fn pyth_cannot_resolve_resolver_question() {
     let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 5, -8, DEADLINE + 5, true), receiver());
     let err = resolve_pyth(&mut env, q, acc).unwrap_err();
     assert!(err.contains(&custom(ErrorCode::WrongResolutionKind)), "{err}");
+}
+
+// ---------- review fixes ----------
+
+#[test]
+fn score_rejected_while_reveal_window_open_and_runs_missing() {
+    let (mut env, question, forecast, f) = setup(3);
+    for i in 0..3u8 {
+        commit_run(&mut env, question, forecast, &f, i, 5000).unwrap();
+    }
+    env.warp(DEADLINE + 5);
+    reveal_run(&mut env, question, forecast, &f, 0, 5000, salt(0)).unwrap();
+    let payer = env.payer.insecure_clone();
+    resolve(&mut env, question, &payer, true).unwrap();
+    let err = score(&mut env, question, forecast).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::RevealWindowOpen)), "{err}");
+    env.warp(DEADLINE + 3599);
+    let err = score(&mut env, question, forecast).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::RevealWindowOpen)), "{err}");
+}
+
+#[test]
+fn reveal_after_scoring_rejected() {
+    let (mut env, question, forecast, f) = setup(2);
+    for i in 0..2u8 {
+        commit_run(&mut env, question, forecast, &f, i, 5000).unwrap();
+    }
+    env.warp(DEADLINE + 3600);
+    reveal_run(&mut env, question, forecast, &f, 0, 5000, salt(0)).unwrap();
+    let payer = env.payer.insecure_clone();
+    resolve(&mut env, question, &payer, false).unwrap();
+    score(&mut env, question, forecast).unwrap();
+    let err = reveal_run(&mut env, question, forecast, &f, 1, 5000, salt(1)).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::AlreadyScored)), "{err}");
+}
+
+#[test]
+fn pyth_accepts_price_at_end_of_window() {
+    let mut env = Env::new();
+    let q = create_pyth_question(&mut env, 60, 1);
+    env.warp(DEADLINE + 200);
+    let acc = set_price_account(&mut env, price_update_data(SOL_FEED, 5, -8, DEADLINE + 120, true), receiver());
+    resolve_pyth(&mut env, q, acc).unwrap();
+}
+
+#[test]
+fn pyth_question_with_absurd_expo_rejected() {
+    let mut env = Env::new();
+    let payer = env.payer.insecure_clone();
+    let question = question_pda(&payer.pubkey(), 61);
+    let ix = Instruction::new_with_bytes(
+        sealed_swarm::id(),
+        &sealed_swarm::instruction::CreateQuestion {
+            id: 61,
+            question_hash: [1; 32],
+            uri: "u".to_string(),
+            deadline: DEADLINE,
+            resolution: Resolution::PythAbove { feed_id: SOL_FEED, threshold: 1, expo: -40 },
+        }
+        .data(),
+        sealed_swarm::accounts::CreateQuestion { creator: payer.pubkey(), question, system_program: system_program::ID }
+            .to_account_metas(None),
+    );
+    let err = env.send(ix, &[&payer]).unwrap_err();
+    assert!(err.contains(&custom(ErrorCode::InvalidExpo)), "{err}");
 }

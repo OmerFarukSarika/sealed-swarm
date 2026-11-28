@@ -36,6 +36,10 @@ pub enum ErrorCode {
     StalePrice,
     #[msg("Price account is not a fully verified Pyth PriceUpdateV2")]
     InvalidPriceAccount,
+    #[msg("Reveal window still open and not every run is revealed")]
+    RevealWindowOpen,
+    #[msg("Price exponent out of range")]
+    InvalidExpo,
     #[msg("URI is too long")]
     UriTooLong,
 }

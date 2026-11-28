@@ -31,6 +31,9 @@ pub fn handle_score_forecast(ctx: Context<ScoreForecast>) -> Result<()> {
     let outcome = ctx.accounts.question.outcome.ok_or(ErrorCode::NotResolved)?;
     let forecast = &mut ctx.accounts.forecast;
     require!(!forecast.scored, ErrorCode::AlreadyScored);
+    // Nobody can lock in the incomplete-reveal penalty before the forecaster had time to reveal.
+    let window_closed = Clock::get()?.unix_timestamp >= ctx.accounts.question.deadline + REVEAL_WINDOW_SECS;
+    require!(forecast.revealed == forecast.n_runs || window_closed, ErrorCode::RevealWindowOpen);
 
     let (brier, complete) = brier_bps(forecast, outcome);
     forecast.scored = true;
