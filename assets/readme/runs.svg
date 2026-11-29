@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="960" height="440" rx="18" fill="#133621"/>
+<text x="90" y="44" fill="#f4d96c" font-size="22" font-family="Georgia,serif">Seven sealed runs, one question</text>
+<text x="90" y="70" fill="#e0d08e" font-size="14">Will SOL/USD be at or above $70 at 06:30 TRT on 29 Nov? Each bar is one MiroFish run, sealed on Solana before the deadline.</text>
+<line x1="90" x2="920" y1="348.0" y2="348.0" stroke="#2c5c3d" stroke-width="1"/>
+<text x="78" y="353.0" fill="#e0d08e" font-size="13" text-anchor="end">0%</text>
+<line x1="90" x2="920" y1="285.0" y2="285.0" stroke="#2c5c3d" stroke-width="1"/>
+<text x="78" y="290.0" fill="#e0d08e" font-size="13" text-anchor="end">5%</text>
+<line x1="90" x2="920" y1="222.0" y2="222.0" stroke="#2c5c3d" stroke-width="1"/>
+<text x="78" y="227.0" fill="#e0d08e" font-size="13" text-anchor="end">10%</text>
+<line x1="90" x2="920" y1="159.0" y2="159.0" stroke="#2c5c3d" stroke-width="1"/>
+<text x="78" y="164.0" fill="#e0d08e" font-size="13" text-anchor="end">15%</text>
+<line x1="90" x2="920" y1="96.0" y2="96.0" stroke="#2c5c3d" stroke-width="1"/>
+<text x="78" y="101.0" fill="#e0d08e" font-size="13" text-anchor="end">20%</text>
+<text transform="translate(26 222.0) rotate(-90)" fill="#e0d08e" font-size="13" text-anchor="middle">chance of YES</text>
+<rect x="90.0" y="309.8" width="97.7" height="38.2" rx="4" fill="#f4d96c"/>
+<text x="138.9" y="299.8" fill="#f4d96c" font-size="15" font-weight="600" text-anchor="middle">3.0%</text>
+<text x="138.9" y="370.0" fill="#e0d08e" font-size="13" text-anchor="middle">run 1</text>
+<rect x="205.7" y="309.8" width="97.7" height="38.2" rx="4" fill="#f4d96c"/>
+<text x="254.6" y="299.8" fill="#f4d96c" font-size="15" font-weight="600" text-anchor="middle">3.0%</text>
+<text x="254.6" y="370.0" fill="#e0d08e" font-size="13" text-anchor="middle">run 2</text>
+<rect x="321.4" y="345.0" width="97.7" height="3.0" rx="4" fill="#f4d96c"/>
+<text x="370.3" y="335.0" fill="#f4d96c" font-size="15" font-weight="600" text-anchor="middle">0.0%</text>
+<text x="370.3" y="370.0" fill="#e0d08e" font-size="13" text-anchor="middle">run 3</text>
+<rect x="437.1" y="306.0" width="97.7" height="42.0" rx="4" fill="#f4d96c"/>
+<text x="486.0" y="296.0" fill="#f4d96c" font-size="15" font-weight="600" text-anchor="middle">3.3%</text>
+<text x="486.0" y="370.0" fill="#e0d08e" font-size="13" text-anchor="middle">run 4</text>
+<rect x="552.9" y="345.0" width="97.7" height="3.0" rx="4" fill="#f4d96c"/>
+<text x="601.7" y="335.0" fill="#f4d96c" font-size="15" font-weight="600" text-anchor="middle">0.0%</text>
+<text x="601.7" y="370.0" fill="#e0d08e" font-size="13" text-anchor="middle">run 5</text>
+<rect x="706.6" y="251.1" width="97.7" height="96.9" rx="4" fill="#ff9f8a"/>
+<text x="755.4" y="241.1" fill="#ff9f8a" font-size="15" font-weight="600" text-anchor="middle">7.7%</text>
+<text x="755.4" y="370.0" fill="#e0d08e" font-size="13" text-anchor="middle">run 1</text>
+<rect x="822.3" y="245.8" width="97.7" height="102.2" rx="4" fill="#ff9f8a"/>
+<text x="871.1" y="235.8" fill="#ff9f8a" font-size="15" font-weight="600" text-anchor="middle">8.1%</text>
+<text x="871.1" y="370.0" fill="#e0d08e" font-size="13" text-anchor="middle">run 2</text>
+<text x="370.3" y="400" fill="#f4d96c" font-size="14" font-weight="600" text-anchor="middle">Recipe A · "bet $10 of your own money"</text>
+<text x="370.3" y="420" fill="#e0d08e" font-size="13" text-anchor="middle">mean 1.9% · Brier 0.963</text>
+<text x="813.3" y="400" fill="#ff9f8a" font-size="14" font-weight="600" text-anchor="middle">Recipe B · "as a private individual"</text>
+<text x="813.3" y="420" fill="#e0d08e" font-size="13" text-anchor="middle">mean 7.9% · Brier 0.848</text>
+<rect x="590" y="88" width="330" height="34" rx="17" fill="#1a4429" stroke="#f4d96c"/>
+<text x="755" y="110" fill="#f4d96c" font-size="14" font-weight="600" text-anchor="middle">Reality at 06:30: YES · Pyth SOL/USD $70.43</text>
+</svg>
