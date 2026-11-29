@@ -250,7 +250,7 @@ export default async function Home() {
             </h2>
             <dl className="rise" style={{ "--i": 1 } as React.CSSProperties}>
               <dt>MiroFish</dt>
-              <dd>Free, open-source software that simulates thousands of AI people talking to each other, to guess what happens next.</dd>
+              <dd>Free, open-source software that simulates a crowd of AI people talking to each other (about 35 in each of our runs), to guess what happens next.</dd>
               <dt>Locked</dt>
               <dd>
                 Before the deadline we publish a fingerprint of each answer, mixed with a secret random number so nobody can guess the answer from
@@ -290,7 +290,7 @@ export default async function Home() {
                   />
                 </div>
                 <figcaption>
-                  A swarm never moves the same way twice. MiroFish, the AI we test, simulates thousands of AI people talking, and each run ends
+                  A swarm never moves the same way twice. MiroFish, the AI we test, simulates a crowd of AI people talking, and each run ends
                   differently too.
                 </figcaption>
               </figure>
