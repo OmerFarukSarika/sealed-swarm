@@ -26,6 +26,8 @@ export interface ForecastState {
   runs: RunState[];
   /** seed.md and forecast.json uploaded. */
   forecastUploaded?: boolean;
+  /** Interview template name the forecast was pre-registered with (absent = 'bet'). */
+  interview?: string;
 }
 
 /** Index of the next run to simulate: every run already in state (committed or pending) is kept. */

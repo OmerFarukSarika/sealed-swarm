@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseVote, probabilityFromInterviews, type InterviewAnswer } from '../src/probability';
+import { INTERVIEW_TEMPLATES, interviewPrompt, parseVote, probabilityFromInterviews, type InterviewAnswer } from '../src/probability';
 import { interviewsFromResponse } from '../src/mirofish';
 
 const a = (response: string, agentId = 0): InterviewAnswer => ({ agentId, response });
@@ -48,5 +48,16 @@ describe('MiroFish interview/all response', () => {
     expect(answers.length).toBe(4);
     const r = probabilityFromInterviews(answers);
     expect(r).toEqual({ probBps: 6667, yes: 2, no: 1, abstain: 1 });
+  });
+});
+
+describe('interview templates', () => {
+  test('each named template fills in the question and asks for a YES/NO first word', () => {
+    for (const t of Object.values(INTERVIEW_TEMPLATES)) {
+      const p = interviewPrompt('Will X happen?', t);
+      expect(p).toContain('Question: Will X happen?');
+      expect(p).toContain('YES or NO');
+    }
+    expect(INTERVIEW_TEMPLATES.bet).not.toBe(INTERVIEW_TEMPLATES.individual);
   });
 });

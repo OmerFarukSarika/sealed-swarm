@@ -8,7 +8,7 @@ import { Chain, type Resolution } from './chain';
 import { extractCitations } from './citations';
 import { config } from './config';
 import { MiroFishClient } from './mirofish';
-import { INTERVIEW_TEMPLATE, interviewPrompt, probabilityFromInterviews, type InterviewAnswer } from './probability';
+import { INTERVIEW_TEMPLATES, interviewPrompt, probabilityFromInterviews, type InterviewAnswer } from './probability';
 import { FEEDS, priceFeedAccount, readPriceUpdate, waitForSettlingUpdate } from './pyth';
 import { recipeHash, recipeJson, type RecipeSpec } from './recipe';
 import { fetchSeed } from './seed';
@@ -30,13 +30,13 @@ interface QuestionDoc {
   resolution: { kind: 'resolver'; resolver: string } | { kind: 'pyth'; feed: string; feedIdHex: string; above: number };
 }
 
-function recipe(maxRounds: number): RecipeSpec {
+function recipe(maxRounds: number, interviewTemplate: string): RecipeSpec {
   return {
     engine: 'mirofish',
     image: config.mirofishImage(),
     llm: config.llmModel(),
     maxRounds,
-    interviewTemplate: INTERVIEW_TEMPLATE,
+    interviewTemplate,
     platform: 'parallel',
   };
 }
@@ -112,9 +112,12 @@ async function forecastRun(args: string[]) {
       urls: { type: 'string' },
       n: { type: 'string', default: '5' },
       rounds: { type: 'string', default: '8' },
+      interview: { type: 'string', default: 'bet' },
     },
   });
   if (!values.question || !values.urls) throw new Error('--question and --urls are required');
+  const template = INTERVIEW_TEMPLATES[values.interview];
+  if (!template) throw new Error(`--interview must be one of ${Object.keys(INTERVIEW_TEMPLATES).join(', ')}`);
   const c = chain();
   const s = store();
   const question = new PublicKey(values.question);
@@ -127,7 +130,7 @@ async function forecastRun(args: string[]) {
   mkdirSync(runDir, { recursive: true });
   const seedPath = join(runDir, 'seed.md');
   const urls = values.urls.split(',');
-  const spec = recipe(Number(values.rounds));
+  const spec = recipe(Number(values.rounds), template);
   const deadline = Number(q.deadline);
   const now = () => Math.floor(Date.now() / 1000);
 
@@ -141,9 +144,12 @@ async function forecastRun(args: string[]) {
     writeFileSync(seedPath, seed.markdown);
     const recipePda = await c.ensureRecipe(recipeHash(spec));
     const tx = await c.preregister(question, recipePda, seed.seedHash, Number(values.n));
-    state = { forecast: f, question: question.toBase58(), nRuns: Number(values.n), runs: [], forecastUploaded: false };
+    state = { forecast: f, question: question.toBase58(), nRuns: Number(values.n), runs: [], forecastUploaded: false, interview: values.interview };
     saveState(dir, state);
     log(`preregistered forecast ${f} (N=${state.nRuns}, tx ${tx})`);
+  }
+  if ((state.interview ?? 'bet') !== values.interview) {
+    throw new Error(`forecast ${f} was pre-registered with --interview ${state.interview ?? 'bet'}; rerun with the same value`);
   }
   if (!state.forecastUploaded) {
     await uploadForecast(s, f, state, doc, spec, readFileSync(seedPath, 'utf8'), urls);
@@ -180,7 +186,7 @@ async function forecastRun(args: string[]) {
       seedPath,
       requirement: doc.text,
       maxRounds: spec.maxRounds,
-      interviewPrompt: interviewPrompt(doc.text),
+      interviewPrompt: interviewPrompt(doc.text, template),
       log: (m) => log(`  mirofish: ${m}`),
     });
     const prob = probabilityFromInterviews(art.interviews);

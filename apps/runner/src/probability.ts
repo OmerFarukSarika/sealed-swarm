@@ -51,6 +51,14 @@ export const INTERVIEW_TEMPLATE =
   'and refusing or citing policy is not allowed. Answer with exactly one word, YES or NO, then one sentence of reasoning. ' +
   'Question: {question}';
 
-export function interviewPrompt(question: string): string {
-  return INTERVIEW_TEMPLATE.replace('{question}', question);
+/** A second recipe: same simulation, but agents are asked to answer as a private person rather than in their public role. */
+export const INTERVIEW_TEMPLATE_INDIVIDUAL =
+  'Step out of your public role for a moment. You are answering as a private individual with your own money and your own view, ' +
+  'not on behalf of any organisation. Even if you are unsure, pick the side you think is more likely. ' +
+  'Answer with exactly one word, YES or NO, then one sentence of reasoning. Question: {question}';
+
+export const INTERVIEW_TEMPLATES: Record<string, string> = { bet: INTERVIEW_TEMPLATE, individual: INTERVIEW_TEMPLATE_INDIVIDUAL };
+
+export function interviewPrompt(question: string, template: string = INTERVIEW_TEMPLATE): string {
+  return template.replace('{question}', question);
 }
