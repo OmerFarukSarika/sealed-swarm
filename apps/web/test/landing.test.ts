@@ -57,6 +57,11 @@ describe('pickShowcase', () => {
     expect(pickShowcase(list)?.address).toBe('scored-new');
   });
 
+  test('among scored forecasts, prefers the one with more runs', () => {
+    const list = [f('five-runs', { scored: true, nRuns: 5, revealed: 5, createdAt: 100 }), f('two-runs', { scored: true, nRuns: 2, revealed: 2, createdAt: 200 })];
+    expect(pickShowcase(list)?.address).toBe('five-runs');
+  });
+
   test('takes a fully revealed forecast when none is scored, never a partly hidden one', () => {
     expect(pickShowcase([f('partial', { revealed: 2 }), f('full')])?.address).toBe('full');
     expect(pickShowcase([f('partial', { revealed: 2 })])).toBeNull();

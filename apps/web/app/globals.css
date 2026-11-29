@@ -118,6 +118,7 @@ a { color: inherit; }
 .tonight .q { font-family: var(--display); font-weight: 300; font-size: var(--step-statement); line-height: 1.12; display: block; margin-top: 6px; max-width: none; }
 .tonight .c { display: block; margin-top: 10px; }
 .tonight .c b { font-weight: 500; white-space: nowrap; }
+.tonight .go { display: inline-block; margin-top: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; color: var(--on-gold); }
 
 /* ---------- chapters ---------- */
 .chapter { padding: var(--gap-section) var(--margin); position: relative; }

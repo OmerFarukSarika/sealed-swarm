@@ -8,10 +8,12 @@ export function pickFeatured(questions: QuestionView[], now: number): QuestionVi
   return past[0] ?? null;
 }
 
-/** An opened forecast to show as the worked example: newest scored, else newest fully revealed. */
+/** An opened forecast to show as the worked example: scored before merely revealed, then the most runs, then the newest. */
 export function pickShowcase(forecasts: ForecastView[]): ForecastView | null {
-  const full = forecasts.filter((f) => f.nRuns > 0 && f.revealed === f.nRuns).sort((a, b) => b.createdAt - a.createdAt);
-  return full.find((f) => f.scored) ?? full[0] ?? null;
+  const full = forecasts
+    .filter((f) => f.nRuns > 0 && f.revealed === f.nRuns)
+    .sort((a, b) => Number(b.scored) - Number(a.scored) || b.nRuns - a.nRuns || b.createdAt - a.createdAt);
+  return full[0] ?? null;
 }
 
 export interface CheatPreview {

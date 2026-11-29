@@ -233,6 +233,11 @@ export default async function Home() {
                   )}
                 </span>
                 <FeaturedLine f={featured} now={now} />
+                {featured.href && (
+                  <Link className="go" href={featured.href}>
+                    See the question and every sealed answer →
+                  </Link>
+                )}
               </>
             ) : (
               <>
